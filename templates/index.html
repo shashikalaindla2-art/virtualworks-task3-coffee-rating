@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RoastVote — Coffee Rating Application</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+  <div class="page-wrapper">
+    <!-- Top Taskbar -->
+    <header class="top-taskbar" aria-label="Main application taskbar">
+      <div class="brand-area">
+        <div class="brand-mark" aria-hidden="true">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="46" height="46">
+            <rect x="4" y="4" width="56" height="56" rx="16" fill="#2c160d"/>
+            <path d="M18 24 H42 V36 C42 42.5, 36.8 47, 30 47 C23.2 47, 18 42.5, 18 36 Z" fill="#fffaf4"/>
+            <path d="M42 27 H46.5 C49.5 27, 51.5 29.2, 51.5 32 C51.5 34.8, 49.5 37, 46.5 37 H42" fill="none" stroke="#fffaf4" stroke-width="3.6" stroke-linecap="round"/>
+            <path d="M24 18 C24 15, 27 14, 27 11" fill="none" stroke="#f59e0b" stroke-width="2.8" stroke-linecap="round"/>
+            <path d="M33 18 C33 15, 36 14, 36 11" fill="none" stroke="#f59e0b" stroke-width="2.8" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div>
+          <span class="eyebrow-tag">VirtualWorks Task 3 • Coffee Rating Application</span>
+          <h1>RoastVote Coffee Studio</h1>
+          <p class="subtitle">Vote on coffee items with instant SQLite database updates &amp; live leaderboard</p>
+        </div>
+      </div>
+
+      <nav class="tab-bar" aria-label="Primary sections">
+        <button type="button" id="tabVoteBtn" class="tab-btn active" onclick="window.switchSection('vote')">
+          Vote Board
+        </button>
+        <button type="button" id="tabAddBtn" class="tab-btn" onclick="window.switchSection('add')">
+          + Add Coffee
+        </button>
+        <button type="button" id="tabLogBtn" class="tab-btn" onclick="window.switchSection('activity')">
+          Vote Log (<span id="logBadgeCount">0</span>)
+        </button>
+      </nav>
+
+      <div class="taskbar-actions">
+        <button type="button" class="action-pill" onclick="window.quickFilterTop()">Top Pick</button>
+        <button type="button" class="action-pill" onclick="window.resetAllFilters()">Reset View</button>
+      </div>
+    </header>
+
+    <!-- Live Summary Bar -->
+    <section class="metrics-strip" aria-label="Live voting summary">
+      <div class="metric-card">
+        <span class="metric-label">Total Votes in DB</span>
+        <strong class="metric-value" id="metricTotalVotes">0</strong>
+      </div>
+      <div class="metric-card">
+        <span class="metric-label">Coffee Items</span>
+        <strong class="metric-value" id="metricTotalItems">0</strong>
+      </div>
+      <div class="metric-card highlight">
+        <span class="metric-label">Leading Coffee</span>
+        <strong class="metric-value" id="metricLeader">—</strong>
+      </div>
+    </section>
+
+    <!-- Section 1: Coffee Rating & Voting Board -->
+    <main id="sectionVote" class="content-card">
+      <div class="toolbar-row">
+        <div class="search-wrap">
+          <input
+            type="search"
+            id="searchInput"
+            placeholder="Search coffee name, tasting notes, or brew method..."
+            aria-label="Search coffee items"
+          />
+        </div>
+
+        <div class="controls-wrap">
+          <select id="roastFilter" aria-label="Filter by roast level">
+            <option value="all">All Roasts</option>
+            <option value="Light Roast">Light Roast</option>
+            <option value="Medium Roast">Medium Roast</option>
+            <option value="Medium-Dark">Medium-Dark</option>
+            <option value="Dark Roast">Dark Roast</option>
+          </select>
+
+          <select id="sortSelect" aria-label="Sort coffee items">
+            <option value="votes">Highest Votes First</option>
+            <option value="name">Name (A–Z)</option>
+            <option value="newest">Newest Added</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="toast-line" id="toastBanner" role="status" aria-live="polite"></div>
+
+      <div id="coffeeList" class="coffee-grid">
+        <p class="empty-msg">Loading coffee items from SQLite...</p>
+      </div>
+    </main>
+
+    <!-- Section 2: Add Coffee Blend -->
+    <section id="sectionAdd" class="content-card hidden">
+      <div class="panel-head">
+        <div>
+          <h2>Add a New Coffee Item</h2>
+          <p class="panel-desc">Creates a new coffee item in SQLite that users can vote on immediately.</p>
+        </div>
+        <button type="button" class="btn-outline" onclick="window.switchSection('vote')">
+          ← Back to Vote Board
+        </button>
+      </div>
+
+      <form id="addCoffeeForm" class="add-form" novalidate>
+        <div class="form-grid">
+          <div class="field-box">
+            <label for="coffeeNameInput">Coffee Name <span class="req">*</span></label>
+            <input
+              type="text"
+              id="coffeeNameInput"
+              name="name"
+              placeholder="e.g., Chikmagalur Estate Arabica"
+              maxlength="80"
+              required
+            />
+            <small class="field-err" id="errCoffeeName"></small>
+          </div>
+
+          <div class="field-box">
+            <label for="roastSelect">Roast Level</label>
+            <select id="roastSelect" name="roast_level">
+              <option value="Light Roast">Light Roast</option>
+              <option value="Medium Roast" selected>Medium Roast</option>
+              <option value="Medium-Dark">Medium-Dark</option>
+              <option value="Dark Roast">Dark Roast</option>
+            </select>
+          </div>
+
+          <div class="field-box">
+            <label for="brewInput">Brew Method</label>
+            <input
+              type="text"
+              id="brewInput"
+              name="brew_method"
+              placeholder="e.g., South Indian Filter, Pour Over"
+              maxlength="50"
+            />
+          </div>
+        </div>
+
+        <div class="field-box">
+          <label for="coffeeNotesInput">Description &amp; Tasting Notes <span class="req">*</span></label>
+          <textarea
+            id="coffeeNotesInput"
+            name="notes"
+            rows="3"
+            maxlength="240"
+            placeholder="Describe aroma, flavor notes, or body..."
+            required
+          ></textarea>
+          <small class="field-err" id="errCoffeeNotes"></small>
+        </div>
+
+        <div class="form-submit-row">
+          <span class="toast-line" id="addStatusText"></span>
+          <div class="btn-row">
+            <button type="reset" class="btn-outline">Clear</button>
+            <button type="submit" id="createCoffeeBtn" class="btn-espresso">Save Coffee Item</button>
+          </div>
+        </div>
+      </form>
+    </section>
+
+    <!-- Section 3: Recent Database Vote Log -->
+    <section id="sectionActivity" class="content-card hidden">
+      <div class="panel-head">
+        <div>
+          <h2>Recent Vote Activity (SQLite Log)</h2>
+          <p class="panel-desc">Shows every vote recorded in the database along with the updated vote total.</p>
+        </div>
+        <button type="button" class="btn-outline" onclick="window.switchSection('vote')">
+          ← Back to Vote Board
+        </button>
+      </div>
+
+      <div id="activityList" class="activity-list">
+        <p class="empty-msg">No vote events recorded yet. Click + Vote on any coffee card.</p>
+      </div>
+    </section>
+
+    <!-- Bottom Quick Taskbar -->
+    <footer class="bottom-taskbar" aria-label="Quick navigation taskbar">
+      <div class="bottom-left">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span id="footerStatusText">Connected to Flask &amp; SQLite (coffee_votes.db)</span>
+      </div>
+      <div class="bottom-buttons">
+        <button type="button" class="mini-task-btn" onclick="window.switchSection('vote')">Vote Board</button>
+        <button type="button" class="mini-task-btn" onclick="window.switchSection('add')">Add Coffee</button>
+        <button type="button" class="mini-task-btn" onclick="window.switchSection('activity')">Vote Log</button>
+        <button type="button" class="mini-task-btn" onclick="window.scrollTo({ top: 0, behavior: 'smooth' })">Top ↑</button>
+      </div>
+    </footer>
+  </div>
+
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
